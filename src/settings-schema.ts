@@ -17,7 +17,7 @@
  * value lands at the next boot — the contract this package already documents.
  */
 
-import { Type, type Static } from "typebox";
+import { obj, opt, str, type Static  } from "@earendil-works/pi-schema";
 
 /**
  * Widen a TypeBox schema to the host's structural JSON-Schema contract
@@ -25,20 +25,45 @@ import { Type, type Static } from "typebox";
  * TObject carries no string index signature, but every schema it builds
  * IS a plain JSON object. The `Static` type stays on the original.
  */
-function asJsonSchema<T>(schema: T): T & Readonly<Record<string, unknown>> {
-	return schema as T & Readonly<Record<string, unknown>>;
-}
+/**
+ * The host contract for an exported schema.
+ *
+ * `tsc --declaration` cannot name pi-schema's private `STATIC` brand on an
+ * exported const (TS4023), and annotating the const itself would erase the
+ * schema's `Static` type at every use. So the const keeps its inferred type and
+ * the emitted .d.ts names THIS alias instead.
+ */
+export type SettingsJsonSchema = Readonly<Record<string, unknown>>;
 
 /**
  * OpenCode's paid Go tier ([OI]-compatible endpoint): the `baseUrl` default,
  * and what a repaired value falls back to.
  */
+/**
+ * The `x-sigrun-*` keywords are sigrun's own settings contract: the settings
+ * form reads them, and pi-schema's `Annotations` type names none of them.
+ * Merging them into that interface widens what every builder accepts, so the
+ * schema below reads exactly as its JSON does — no cast, and `Static<...>`
+ * keeps describing the settings object.
+ */
+declare module "@earendil-works/pi-schema" {
+	interface Annotations<T = unknown> {
+		"x-sigrun-apply"?: "live" | "restart";
+		"x-sigrun-summary"?: readonly string[];
+		"x-sigrun-key"?: string;
+		"x-sigrun-env"?: string;
+		"x-sigrun-overridable"?: boolean;
+		"x-sigrun-model"?: string;
+		"x-sigrun-inherit"?: boolean;
+	}
+}
+
 export const OPENCODE_BASE_URL = "https://opencode.ai/zen/go/v1";
 
-export const OPENCODE_SETTINGS_SCHEMA = asJsonSchema(
-	Type.Object({
-		baseUrl: Type.Optional(
-			Type.String({
+const oSettingsSource = 
+	obj({
+		baseUrl: opt(
+			str({
 				title: "Base URL",
 				description:
 					"The [OI]-compatible `/v1` base URL the catalog is fetched from (`<base>/models`) — a proxy or mirror. OpenCode's paid Go tier (`https://opencode.ai/zen/go/v1`) is the default; the client-gated free tier (`/zen/v1`) is out of scope.",
@@ -58,7 +83,15 @@ export const OPENCODE_SETTINGS_SCHEMA = asJsonSchema(
 				"x-sigrun-apply": "restart",
 			}),
 		),
-	}),
-);
+	}, { open: true });
 
-export type OpencodeProviderSettings = Static<typeof OPENCODE_SETTINGS_SCHEMA>;
+/**
+ * The exported schema. The annotation is for DECLARATION EMIT: pi-schema brands
+ * a schema with a private `STATIC` symbol that `tsc --declaration` cannot name
+ * on an exported const (TS4023). The settings TYPE derives from the unexported
+ * `oSettingsSource`, so `Static<>` still describes the settings object.
+ */
+export const OPENCODE_SETTINGS_SCHEMA: Readonly<Record<string, unknown>> = oSettingsSource;
+
+
+export type OpencodeProviderSettings = Static<typeof oSettingsSource>;

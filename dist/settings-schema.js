@@ -16,23 +16,10 @@
  * it into the base URL every published model is stamped with, so an edited
  * value lands at the next boot — the contract this package already documents.
  */
-import { Type } from "typebox";
-/**
- * Widen a TypeBox schema to the host's structural JSON-Schema contract
- * (`SettingsJsonSchema = Readonly<Record<string, unknown>>`): TypeBox's
- * TObject carries no string index signature, but every schema it builds
- * IS a plain JSON object. The `Static` type stays on the original.
- */
-function asJsonSchema(schema) {
-    return schema;
-}
-/**
- * OpenCode's paid Go tier ([OI]-compatible endpoint): the `baseUrl` default,
- * and what a repaired value falls back to.
- */
+import { obj, opt, str } from "@earendil-works/pi-schema";
 export const OPENCODE_BASE_URL = "https://opencode.ai/zen/go/v1";
-export const OPENCODE_SETTINGS_SCHEMA = asJsonSchema(Type.Object({
-    baseUrl: Type.Optional(Type.String({
+const oSettingsSource = obj({
+    baseUrl: opt(str({
         title: "Base URL",
         description: "The [OI]-compatible `/v1` base URL the catalog is fetched from (`<base>/models`) — a proxy or mirror. OpenCode's paid Go tier (`https://opencode.ai/zen/go/v1`) is the default; the client-gated free tier (`/zen/v1`) is out of scope.",
         // The deleted resolver trimmed the value before its non-empty
@@ -50,4 +37,11 @@ export const OPENCODE_SETTINGS_SCHEMA = asJsonSchema(Type.Object({
         default: OPENCODE_BASE_URL,
         "x-sigrun-apply": "restart",
     })),
-}));
+}, { open: true });
+/**
+ * The exported schema. The annotation is for DECLARATION EMIT: pi-schema brands
+ * a schema with a private `STATIC` symbol that `tsc --declaration` cannot name
+ * on an exported const (TS4023). The settings TYPE derives from the unexported
+ * `oSettingsSource`, so `Static<>` still describes the settings object.
+ */
+export const OPENCODE_SETTINGS_SCHEMA = oSettingsSource;
